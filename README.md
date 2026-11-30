@@ -22,6 +22,11 @@ Add this repo url to Morphe Manager: `https://github.com/dusk-beep/morphe-patch`
 ## 🩹 Patches list
 
 <!-- PATCHES_START -->
+> **[v0.2.0](https://github.com/dusk-beep/morphe-patch/releases/tag/v0.2.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**2 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+
+| # | App | Patches | Version | Package |
+|---|---|---|---|---|
+| 1 | [**Firefox**](PATCHES.md#firefox-orgmozillafirefox) | 2 | `160.0` | [`org.mozilla.firefox`](https://play.google.com/store/apps/details?id=org.mozilla.firefox) |
 <!-- PATCHES_END -->
 
 ## 🚀 Getting development started
