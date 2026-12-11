@@ -33,9 +33,9 @@ private val logger = Logger.getLogger("app.focusguard")
  * @property method The matched method.
  * @property displayName The method name, used in error messages.
  * @property webExtensionRegister The register the original code keeps the WebExtension parameter
- * in. Valid in clones of the method as well, because clones copy parameters back in place.
+ *   in. Valid in clones of the method as well, because clones copy parameters back in place.
  * @property errorCallbackRegister The register of the last parameter, which the mozilla-components
- * API contract defines as the `onError` callback, or null if the last parameter is not an object.
+ *   API contract defines as the `onError` callback, or null if the last parameter is not an object.
  */
 private class GuardTarget(
     val method: MutableMethod,
@@ -46,8 +46,8 @@ private class GuardTarget(
 
 /**
  * How a rejected operation is reported to Firefox: the error callback implements a
- * `kotlin.jvm.functions.FunctionN` interface, and mozilla-components passes it
- * `arity` arguments (`Throwable`, or the extension ID and `Throwable` for arity 2).
+ * `kotlin.jvm.functions.FunctionN` interface, and mozilla-components passes it `arity` arguments
+ * (`Throwable`, or the extension ID and `Throwable` for arity 2).
  */
 private class Rejection(
     val arity: Int,
@@ -60,24 +60,24 @@ private class Rejection(
  *
  * The patch injects a guard at the entry of three GeckoEngine methods. The guard checks the
  * WebExtension ID with a helper method added to GeckoEngine and either rejects the operation or
- * continues into the original code. All register numbers, parameter positions and callback
- * shapes are derived from the matched methods at patch time:
+ * continues into the original code. All register numbers, parameter positions and callback shapes
+ * are derived from the matched methods at patch time:
  *
- * - The extension parameter is whatever parameter has the WebExtension type, by contract the
- *   first one; the error callback is the last parameter. Both positions are verified.
- * - If the error callback is verified to implement `kotlin.jvm.functions.Function0`, `Function1`
- *   or `Function2`, the guard reports the rejection through it, so the add-ons manager shows an
- *   error instead of silently ignoring the request. Otherwise the operation is still blocked,
- *   but not reported.
- * - If anything about a method cannot be verified, the patch fails with a `PatchException`
- *   instead of guessing: no method is ever patched partially or based on assumptions.
+ * - The extension parameter is whatever parameter has the WebExtension type, by contract the first
+ *   one; the error callback is the last parameter. Both positions are verified.
+ * - If the error callback is verified to implement `kotlin.jvm.functions.Function0`, `Function1` or
+ *   `Function2`, the guard reports the rejection through it, so the add-ons manager shows an error
+ *   instead of silently ignoring the request. Otherwise the operation is still blocked, but not
+ *   reported.
+ * - If anything about a method cannot be verified, the patch fails with a `PatchException` instead
+ *   of guessing: no method is ever patched partially or based on assumptions.
  */
 @Suppress("unused")
 val protectLeechBlockPatch =
     patch(
         name = "Protect LeechBlock NG",
         description =
-            "Protects LeechBlock NG from disabling, uninstalling and losing private browsing access.",
+        "Protects LeechBlock NG from disabling, uninstalling and losing private browsing access.",
     ) {
         compatibleWith(FIREFOX_COMPATIBILITY)
 
@@ -95,7 +95,7 @@ val protectLeechBlockPatch =
             if (webExtensionClass.fields.none { it.name == "id" && it.type == "Ljava/lang/String;" }) {
                 throw PatchException(
                     "WebExtension ($WEB_EXTENSION) has no String field 'id', which the patch needs " +
-                        "to identify extensions. Nothing was patched."
+                        "to identify extensions. Nothing was patched.",
                 )
             }
 
@@ -103,13 +103,14 @@ val protectLeechBlockPatch =
             // Keeping the check in a single method keeps the injected guards minimal and free of
             // register-width constraints of their own.
             val isProtected =
-                mutableClassDefBy(GECKO_ENGINE).addMethod(
-                    name = "patch_isProtected",
-                    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
-                    returnType = "Z",
-                    parameters = listOf(WEB_EXTENSION),
-                    smali = isProtectedHelperSmali(LEECHBLOCK_NG_ID),
-                )
+                mutableClassDefBy(GECKO_ENGINE)
+                    .addMethod(
+                        name = "patch_isProtected",
+                        accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+                        returnType = "Z",
+                        parameters = listOf(WEB_EXTENSION),
+                        smali = isProtectedHelperSmali(LEECHBLOCK_NG_ID),
+                    )
 
             // Insert the guards. Every guard is one self-contained block: check the extension ID,
             // then either reject the operation or continue into the original code.
@@ -137,8 +138,8 @@ val protectLeechBlockPatch =
  * Matches and verifies all three GeckoEngine target methods.
  *
  * @return The targets by method name.
- * @throws PatchException Naming every method that is missing, ambiguous or shaped differently
- * than the mozilla-components API contract requires. Thrown before anything is modified.
+ * @throws PatchException Naming every method that is missing, ambiguous or shaped differently than
+ *   the mozilla-components API contract requires. Thrown before anything is modified.
  */
 private fun resolveGuardTargets(): Map<String, GuardTarget> {
     val methods =
@@ -148,7 +149,8 @@ private fun resolveGuardTargets(): Map<String, GuardTarget> {
             SetAllowedInPrivateBrowsingFingerprint,
         )
 
-    val methodNames = listOf("disableWebExtension", "uninstallWebExtension", "setAllowedInPrivateBrowsing")
+    val methodNames =
+        listOf("disableWebExtension", "uninstallWebExtension", "setAllowedInPrivateBrowsing")
 
     return methods.zip(methodNames).associate { (method, name) ->
         name to verifyTarget(method, name)
@@ -156,9 +158,9 @@ private fun resolveGuardTargets(): Map<String, GuardTarget> {
 }
 
 /**
- * Verifies the structural contract of one target method: the first parameter is the
- * WebExtension, and the last parameter is an object, which the mozilla-components API contract
- * defines as the error callback.
+ * Verifies the structural contract of one target method: the first parameter is the WebExtension,
+ * and the last parameter is an object, which the mozilla-components API contract defines as the
+ * error callback.
  */
 private fun verifyTarget(method: MutableMethod, displayName: String): GuardTarget {
     val parameters = method.parameters
@@ -171,7 +173,7 @@ private fun verifyTarget(method: MutableMethod, displayName: String): GuardTarge
     if (extensionType != WEB_EXTENSION) {
         throw PatchException(
             "The first parameter of $displayName is $extensionType, expected the WebExtension " +
-                "type $WEB_EXTENSION. Firefox changed; nothing was patched."
+                "type $WEB_EXTENSION. Firefox changed; nothing was patched.",
         )
     }
 
@@ -179,7 +181,7 @@ private fun verifyTarget(method: MutableMethod, displayName: String): GuardTarge
     if (!callbackType.startsWith("L") && !callbackType.startsWith("[")) {
         throw PatchException(
             "The last parameter of $displayName is $callbackType, expected an object type for " +
-                "the error callback. Firefox changed; nothing was patched."
+                "the error callback. Firefox changed; nothing was patched.",
         )
     }
 
@@ -192,8 +194,8 @@ private fun verifyTarget(method: MutableMethod, displayName: String): GuardTarge
 }
 
 /**
- * The arity of the `kotlin.jvm.functions.FunctionN` interface [type] names, if it names one of
- * the supported arities.
+ * The arity of the `kotlin.jvm.functions.FunctionN` interface [type] names, if it names one of the
+ * supported arities.
  */
 private fun functionArity(type: String): Int? {
     if (!type.startsWith("Lkotlin/jvm/functions/Function") || !type.endsWith(";")) {
@@ -208,10 +210,10 @@ private fun functionArity(type: String): Int? {
 /**
  * Determines how a rejected operation can be reported through the error callback of [method].
  *
- * The callback parameter is declared either as the Kotlin function interface itself, or, in
- * Firefox release builds, as the R8-specialized synthetic lambda class that implements it.
- * Both forms are resolved. Returns null when the callback shape cannot be verified; the caller
- * then blocks the operation without reporting it rather than guessing how to call the callback.
+ * The callback parameter is declared either as the Kotlin function interface itself, or, in Firefox
+ * release builds, as the R8-specialized synthetic lambda class that implements it. Both forms are
+ * resolved. Returns null when the callback shape cannot be verified; the caller then blocks the
+ * operation without reporting it rather than guessing how to call the callback.
  */
 private fun detectRejection(target: GuardTarget): Rejection? {
     val method = target.method
@@ -222,9 +224,7 @@ private fun detectRejection(target: GuardTarget): Rejection? {
         return Rejection(it, callbackRegister)
     }
 
-    val callbackClass =
-        classDefByOrNull(callbackType)
-            ?: return null
+    val callbackClass = classDefByOrNull(callbackType) ?: return null
 
     val arity = callbackClass.interfaces.firstNotNullOfOrNull(::functionArity) ?: return null
 
@@ -251,8 +251,8 @@ internal fun isProtectedHelperSmali(addOnId: String): String =
  * `kotlin.jvm.functions.Function[arity]`.
  *
  * Arity 1 callbacks receive the exception; arity 2 callbacks receive the protected add-on ID and
- * then the exception, which is the argument order of the mozilla-components error callbacks.
- * Arity 0 callbacks receive nothing and need no scratch registers.
+ * then the exception, which is the argument order of the mozilla-components error callbacks. Arity
+ * 0 callbacks receive nothing and need no scratch registers.
  */
 internal fun rejectionLines(
     arity: Int,
@@ -309,17 +309,16 @@ internal fun rejectGuardLines(
     resultRegister: Int,
     continueLabel: String,
     rejectionLines: List<String>?,
-): List<String> =
-    listOf(
-        invokeStaticRangeInstruction(webExtensionRegister, isProtectedReference),
-        "move-result v$resultRegister",
-        "if-eqz v$resultRegister, :$continueLabel",
-        *(rejectionLines?.toTypedArray() ?: emptyArray()),
-        "return-void",
-        ":$continueLabel",
-        // A label needs an instruction to attach to; the nop keeps the original code intact.
-        "nop",
-    )
+): List<String> = listOf(
+    invokeStaticRangeInstruction(webExtensionRegister, isProtectedReference),
+    "move-result v$resultRegister",
+    "if-eqz v$resultRegister, :$continueLabel",
+    *(rejectionLines?.toTypedArray() ?: emptyArray()),
+    "return-void",
+    ":$continueLabel",
+    // A label needs an instruction to attach to; the nop keeps the original code intact.
+    "nop",
+)
 
 /**
  * The complete guard block for the private browsing target: force the `allowed` flag for the
@@ -331,21 +330,20 @@ internal fun privateBrowsingGuardLines(
     resultRegister: Int,
     allowedRegister: Int,
     continueLabel: String,
-): List<String> =
-    listOf(
-        invokeStaticRangeInstruction(webExtensionRegister, isProtectedReference),
-        "move-result v$resultRegister",
-        "if-eqz v$resultRegister, :$continueLabel",
-        constIntInstruction(allowedRegister, 1),
-        ":$continueLabel",
-        "nop",
-    )
+): List<String> = listOf(
+    invokeStaticRangeInstruction(webExtensionRegister, isProtectedReference),
+    "move-result v$resultRegister",
+    "if-eqz v$resultRegister, :$continueLabel",
+    constIntInstruction(allowedRegister, 1),
+    ":$continueLabel",
+    "nop",
+)
 
 /**
  * Inserts a guard at the entry of the target method that rejects operations on the protected
  * extension: when the callback shape is verified, Firefox's own error callback is invoked so the
- * add-ons manager shows why the operation failed, and in every case the method returns before
- * the original code runs.
+ * add-ons manager shows why the operation failed, and in every case the method returns before the
+ * original code runs.
  */
 private fun insertRejectGuard(
     target: GuardTarget,
@@ -361,12 +359,13 @@ private fun insertRejectGuard(
     val needsCallbackScratch = rejection != null && rejection.arity in 1..2
     val requested = if (needsCallbackScratch) 3 else 1
 
-    var scratch = planEntryScratch(
-        method,
-        requested,
-        fourBitOnly = needsCallbackScratch,
-        excluded = method.parameterVRegisters(),
-    )
+    var scratch =
+        planEntryScratch(
+            method,
+            requested,
+            fourBitOnly = needsCallbackScratch,
+            excluded = method.parameterVRegisters(),
+        )
 
     var reportLines: List<String>? = null
 
@@ -375,7 +374,7 @@ private fun insertRejectGuard(
             logger.warning(
                 "${target.displayName}: the error callback sits in register " +
                     "v${rejection.callbackRegister}, which 4-bit invoke-interface cannot address. " +
-                    "The operation will be blocked without an error report to the add-ons manager."
+                    "The operation will be blocked without an error report to the add-ons manager.",
             )
         } else if (!needsCallbackScratch || scratch.registers.size == requested) {
             reportLines =
@@ -387,7 +386,7 @@ private fun insertRejectGuard(
         } else {
             logger.warning(
                 "${target.displayName}: not enough 4-bit registers are free to report the " +
-                    "rejection to the add-ons manager. The operation will still be blocked."
+                    "rejection to the add-ons manager. The operation will still be blocked.",
             )
         }
     }
@@ -395,12 +394,13 @@ private fun insertRejectGuard(
     if (scratch.registers.isEmpty()) {
         // Only reachable when the 4-bit plan degraded to nothing; plan a single register of any
         // width on the current method.
-        scratch = planEntryScratch(
-            scratch.method,
-            1,
-            fourBitOnly = false,
-            excluded = method.parameterVRegisters(),
-        )
+        scratch =
+            planEntryScratch(
+                scratch.method,
+                1,
+                fourBitOnly = false,
+                excluded = method.parameterVRegisters(),
+            )
     }
 
     val resultRegister = scratch.registers.first()
@@ -413,15 +413,16 @@ private fun insertRejectGuard(
             resultRegister = resultRegister,
             continueLabel = continueLabel,
             rejectionLines = reportLines,
-        ).joinToString("\n")
+        )
+            .joinToString("\n")
 
     scratch.method.addInstructionsAtControlFlowLabel(scratch.insertIndex, guard)
 }
 
 /**
- * Inserts a guard at the entry of `setAllowedInPrivateBrowsing` that forces the `allowed` flag
- * to true for the protected extension, and then continues into the original code so the setting
- * is actually applied.
+ * Inserts a guard at the entry of `setAllowedInPrivateBrowsing` that forces the `allowed` flag to
+ * true for the protected extension, and then continues into the original code so the setting is
+ * actually applied.
  */
 private fun insertPrivateBrowsingGuard(
     target: GuardTarget,
@@ -437,7 +438,7 @@ private fun insertPrivateBrowsingGuard(
     if (booleanParameters.size != 1) {
         throw PatchException(
             "setAllowedInPrivateBrowsing has ${booleanParameters.size} boolean parameters, " +
-                "expected exactly one (the allowed flag). Firefox changed; nothing was patched."
+                "expected exactly one (the allowed flag). Firefox changed; nothing was patched.",
         )
     }
 
@@ -461,7 +462,8 @@ private fun insertPrivateBrowsingGuard(
             resultRegister = resultRegister,
             allowedRegister = allowedRegister,
             continueLabel = continueLabel,
-        ).joinToString("\n")
+        )
+            .joinToString("\n")
 
     scratch.method.addInstructionsAtControlFlowLabel(scratch.insertIndex, guard)
 }
