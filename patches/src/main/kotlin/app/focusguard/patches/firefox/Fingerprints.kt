@@ -94,11 +94,19 @@ internal object SetAllowedInPrivateBrowsingFingerprint :
  * The exception listener the Firefox engine registers on the GeckoResult of uninstalling a
  * WebExtension: `onException(exception)`.
  *
- * The listener reports the failure through the engine's error callback, and to pass the add-on id
- * to it, it reads the id field of the WebExtension being uninstalled. That read is the only place
- * the patch can observe which field of the WebExtension class is the id when R8 renamed them all,
- * so this fingerprint resolves it. The id must not be guessed from the remaining String fields of
- * the class, because the class declares more than one (the id and the update URL).
+ * GeckoView declares the listener interface as `OnExceptionListener<V>`, whose method
+ * `onException(Throwable)` returns a `GeckoResult<V>`, so it erases to
+ * `onException(Ljava/lang/Throwable;)Lorg/mozilla/geckoview/GeckoResult;` in every Firefox build:
+ * the erased return type is GeckoView's own result class, never the `Object` of the type
+ * parameter. The fingerprint declares exactly that erased shape; with `Ljava/lang/Object;` it
+ * matched no listener in any Firefox version, and the patch aborted with "Firefox has no
+ * exception listener that reads the id of a WebExtension".
+ *
+ * The listener reports the failure through the engine's error callback, and to pass the add-on
+ * id to it, it reads the id field of the WebExtension being uninstalled. That read is the only
+ * place the patch can observe which field of the WebExtension class is the id when R8 renamed
+ * them all, so this fingerprint resolves it. The id must not be guessed from the remaining String
+ * fields of the class, because the class declares more than one (the id and the update URL).
  *
  * More than one listener can match: Firefox reads the same id field in the exception listener of
  * updating a WebExtension as well. That is expected, and the patch verifies all matches read the
@@ -112,7 +120,7 @@ internal object UninstallErrorListenerFingerprint :
         interfaces = listOf(GECKOVIEW_EXCEPTION_LISTENER),
         name = "onException",
         parameters = listOf("Ljava/lang/Throwable;"),
-        returnType = "Ljava/lang/Object;",
+        returnType = "Lorg/mozilla/geckoview/GeckoResult;",
         filters =
             listOf(
                 fieldAccess(
