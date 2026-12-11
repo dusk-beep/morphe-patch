@@ -55,10 +55,10 @@ internal object RuntimeCreateFingerprint :
         isStatic = true,
         returnType = GECKO_RUNTIME,
         parameters =
-        listOf(
-            "Landroid/content/Context;",
-            GECKO_RUNTIME_SETTINGS,
-        ),
+            listOf(
+                "Landroid/content/Context;",
+                GECKO_RUNTIME_SETTINGS,
+            ),
     )
 
 /**

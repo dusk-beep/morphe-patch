@@ -22,76 +22,77 @@ private val FORBIDDEN_URL_CHARACTERS = "\"\\{}#".toSet()
  * usual URL requirements.
  */
 internal fun dohUrlValidationError(url: String?): String? {
-    if (url == null) return "no URL was set"
+  if (url == null) return "no URL was set"
 
-    val trimmed = url.trim()
+  val trimmed = url.trim()
 
-    if (trimmed.isEmpty()) return "the URL is empty"
+  if (trimmed.isEmpty()) return "the URL is empty"
 
-    if (trimmed.length > MAX_DOH_URL_LENGTH) {
-        return "the URL is longer than $MAX_DOH_URL_LENGTH characters"
-    }
+  if (trimmed.length > MAX_DOH_URL_LENGTH) {
+    return "the URL is longer than $MAX_DOH_URL_LENGTH characters"
+  }
 
-    trimmed
-        .firstOrNull { it.code !in 0x21..0x7e || it in FORBIDDEN_URL_CHARACTERS }
-        ?.let {
-            return "the URL contains a character that is not allowed: '$it'"
-        }
+  trimmed
+      .firstOrNull { it.code !in 0x21..0x7e || it in FORBIDDEN_URL_CHARACTERS }
+      ?.let {
+        return "the URL contains a character that is not allowed: '$it'"
+      }
 
-    val uri = runCatching { java.net.URI(trimmed) }.getOrNull() ?: return "the URL is not a valid URI"
+  val uri = runCatching { java.net.URI(trimmed) }.getOrNull() ?: return "the URL is not a valid URI"
 
-    if (!uri.isAbsolute) return "the URL has no scheme"
+  if (!uri.isAbsolute) return "the URL has no scheme"
 
-    if (!uri.scheme.equals("https", ignoreCase = true)) return "the URL must use the https scheme"
+  if (!uri.scheme.equals("https", ignoreCase = true)) return "the URL must use the https scheme"
 
-    if (uri.host.isNullOrEmpty()) return "the URL has no host"
+  if (uri.host.isNullOrEmpty()) return "the URL has no host"
 
-    if (uri.rawUserInfo != null) return "the URL must not contain user credentials"
+  if (uri.rawUserInfo != null) return "the URL must not contain user credentials"
 
-    if (uri.rawFragment != null) return "the URL must not contain a fragment"
+  if (uri.rawFragment != null) return "the URL must not contain a fragment"
 
-    return null
+  return null
 }
 
 /** The validated `customDohUrl` option value of the DNS filter patch. */
 internal class DohUrlOption(private val option: Option<String>) {
-    /** The trimmed URL. Fails the patch when the value is missing or invalid. */
-    val url: String
-        get() {
-            val rawValue =
-                try {
-                    option.value
-                } catch (exception: OptionException) {
-                    throw PatchException(
-                        "The DNS filter patch requires a custom DNS-over-HTTPS resolver URL. " +
-                            "Set the 'customDohUrl' option to a URL such as " +
-                            "https://dns.nextdns.io/your-id",
-                        exception,
-                    )
-                }
+  /** The trimmed URL. Fails the patch when the value is missing or invalid. */
+  val url: String
+    get() {
+      val rawValue =
+          try {
+            option.value
+          } catch (exception: OptionException) {
+            throw PatchException(
+                "The DNS filter patch requires a custom DNS-over-HTTPS resolver URL. " +
+                    "Set the 'customDohUrl' option to a URL such as " +
+                    "https://dns.nextdns.io/your-id",
+                exception,
+            )
+          }
 
-            val value = rawValue?.trim()
+      val value = rawValue?.trim()
 
-            return dohUrlValidationError(value)?.let { error ->
-                throw PatchException(
-                    "The custom DNS-over-HTTPS resolver URL is invalid: $error. " +
-                        "Set the 'customDohUrl' option to a URL such as https://dns.nextdns.io/your-id",
-                )
-            } ?: value!!
-        }
+      return dohUrlValidationError(value)?.let { error ->
+        throw PatchException(
+            "The custom DNS-over-HTTPS resolver URL is invalid: $error. " +
+                "Set the 'customDohUrl' option to a URL such as https://dns.nextdns.io/your-id",
+        )
+      } ?: value!!
+    }
 }
 
 /** Registers the required `customDohUrl` option on the DNS filter patch. */
-internal fun PatchBuilder<*>.dohUrlOption() = DohUrlOption(
-    option =
-    stringOption(
-        key = "customDohUrl",
-        default = null,
-        title = "Custom DNS-over-HTTPS resolver",
-        description =
-        "Required HTTPS DNS resolver URL, e.g. https://dns.nextdns.io/your-id",
-        required = true,
-    ) {
-        dohUrlValidationError(it?.trim()) == null
-    },
-)
+internal fun PatchBuilder<*>.dohUrlOption() =
+    DohUrlOption(
+        option =
+            stringOption(
+                key = "customDohUrl",
+                default = null,
+                title = "Custom DNS-over-HTTPS resolver",
+                description =
+                    "Required HTTPS DNS resolver URL, e.g. https://dns.nextdns.io/your-id",
+                required = true,
+            ) {
+              dohUrlValidationError(it?.trim()) == null
+            },
+    )

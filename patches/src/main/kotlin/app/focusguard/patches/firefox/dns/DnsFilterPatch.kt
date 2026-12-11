@@ -50,15 +50,15 @@ val dnsFilterPatch =
         description = "Forces a custom DNS-over-HTTPS resolver in strict mode.",
         default = false,
     ) {
-        compatibleWith(FIREFOX_COMPATIBILITY)
+      compatibleWith(FIREFOX_COMPATIBILITY)
 
-        val urlOption = dohUrlOption()
+      val urlOption = dohUrlOption()
 
-        execute {
-            forceGeckoViewDns(urlOption.url)
+      execute {
+        forceGeckoViewDns(urlOption.url)
 
-            forceReportedDohMode()
-        }
+        forceReportedDohMode()
+      }
     }
 
 /**
@@ -68,99 +68,99 @@ val dnsFilterPatch =
  *   its public API contract. Thrown before anything is modified.
  */
 private fun forceGeckoViewDns(url: String) {
-    // Resolve every fingerprint before modifying anything, so a changed GeckoView aborts the
-    // patch before the app is half patched.
-    val methods =
-        matchEachOrThrow(
-            SetTrrModeFingerprint,
-            SetTrrUriFingerprint,
-            SetTrrExcludedDomainsFingerprint,
-            RuntimeCreateFingerprint,
-        )
+  // Resolve every fingerprint before modifying anything, so a changed GeckoView aborts the
+  // patch before the app is half patched.
+  val methods =
+      matchEachOrThrow(
+          SetTrrModeFingerprint,
+          SetTrrUriFingerprint,
+          SetTrrExcludedDomainsFingerprint,
+          RuntimeCreateFingerprint,
+      )
 
-    val setMode = methods[0]
-    val setUri = methods[1]
-    val setExcluded = methods[2]
-    val create = methods[3]
+  val setMode = methods[0]
+  val setUri = methods[1]
+  val setExcluded = methods[2]
+  val create = methods[3]
 
-    // The setters are instance methods called on a GeckoRuntimeSettings object; the injected
-    // helper calls them the same way, so anything else is a contract change, not a variation to
-    // work around.
-    listOf(
-        "setTrustedRecursiveResolverMode" to setMode,
-        "setTrustedRecursiveResolverUri" to setUri,
-        "setTrustedRecursiveResolverExcludedDomains" to setExcluded,
-    )
-        .forEach { (name, method) ->
-            if (AccessFlags.STATIC.isSet(method.accessFlags)) {
-                throw PatchException(
-                    "$name is static, expected an instance method of GeckoRuntimeSettings. " +
-                        "Firefox changed; nothing was patched.",
-                )
-            }
+  // The setters are instance methods called on a GeckoRuntimeSettings object; the injected
+  // helper calls them the same way, so anything else is a contract change, not a variation to
+  // work around.
+  listOf(
+          "setTrustedRecursiveResolverMode" to setMode,
+          "setTrustedRecursiveResolverUri" to setUri,
+          "setTrustedRecursiveResolverExcludedDomains" to setExcluded,
+      )
+      .forEach { (name, method) ->
+        if (AccessFlags.STATIC.isSet(method.accessFlags)) {
+          throw PatchException(
+              "$name is static, expected an instance method of GeckoRuntimeSettings. " +
+                  "Firefox changed; nothing was patched.",
+          )
         }
+      }
 
-    // 1. Force TRR-only mode regardless of the mode Firefox requests.
-    setMode.addInstructionsAtControlFlowLabel(
-        0,
-        constIntInstruction(setMode.parameterVRegister(0), TRR_MODE_ONLY),
-    )
+  // 1. Force TRR-only mode regardless of the mode Firefox requests.
+  setMode.addInstructionsAtControlFlowLabel(
+      0,
+      constIntInstruction(setMode.parameterVRegister(0), TRR_MODE_ONLY),
+  )
 
-    // 2. Force the resolver URI regardless of the URI Firefox requests. The URL was validated by
-    // the option, so it cannot break out of the smali string literal it is embedded in.
-    setUri.addInstructionsAtControlFlowLabel(
-        0,
-        constStringInstruction(setUri.parameterVRegister(0), url),
-    )
+  // 2. Force the resolver URI regardless of the URI Firefox requests. The URL was validated by
+  // the option, so it cannot break out of the smali string literal it is embedded in.
+  setUri.addInstructionsAtControlFlowLabel(
+      0,
+      constStringInstruction(setUri.parameterVRegister(0), url),
+  )
 
-    // 3. Force an empty exclusion list, so no domain may bypass the resolver.
-    val excludedRegister = setExcluded.parameterVRegister(0)
-    check8BitRegister(excludedRegister, "move-result-object of the exclusion list")
+  // 3. Force an empty exclusion list, so no domain may bypass the resolver.
+  val excludedRegister = setExcluded.parameterVRegister(0)
+  check8BitRegister(excludedRegister, "move-result-object of the exclusion list")
 
-    setExcluded.addInstructionsAtControlFlowLabel(
-        0,
-        """
+  setExcluded.addInstructionsAtControlFlowLabel(
+      0,
+      """
         invoke-static {}, Ljava/util/Collections;->emptyList()Ljava/util/List;
         move-result-object v$excludedRegister
         """,
+  )
+
+  // 4. Apply the mode and URI when Firefox creates the runtime, which also covers builds that
+  // configure DNS through the settings builder instead of the setters.
+  val settingsParameterIndex = create.parameterTypes.indexOfFirst { it == GECKO_RUNTIME_SETTINGS }
+
+  if (settingsParameterIndex < 0) {
+    throw PatchException(
+        "GeckoRuntime.create has no GeckoRuntimeSettings parameter. " +
+            "Firefox changed; nothing was patched.",
     )
+  }
 
-    // 4. Apply the mode and URI when Firefox creates the runtime, which also covers builds that
-    // configure DNS through the settings builder instead of the setters.
-    val settingsParameterIndex = create.parameterTypes.indexOfFirst { it == GECKO_RUNTIME_SETTINGS }
+  val applyDoh =
+      mutableClassDefBy(GECKO_RUNTIME_SETTINGS)
+          .addMethod(
+              name = "patch_applyDoh",
+              accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+              returnType = "V",
+              parameters = listOf(GECKO_RUNTIME_SETTINGS),
+              smali =
+                  applyDohHelperSmali(
+                      url = url,
+                      trrModeOnly = TRR_MODE_ONLY,
+                      setModeReference = setMode.smaliReference,
+                      setUriReference = setUri.smaliReference,
+                  ),
+          )
 
-    if (settingsParameterIndex < 0) {
-        throw PatchException(
-            "GeckoRuntime.create has no GeckoRuntimeSettings parameter. " +
-                "Firefox changed; nothing was patched.",
-        )
-    }
-
-    val applyDoh =
-        mutableClassDefBy(GECKO_RUNTIME_SETTINGS)
-            .addMethod(
-                name = "patch_applyDoh",
-                accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
-                returnType = "V",
-                parameters = listOf(GECKO_RUNTIME_SETTINGS),
-                smali =
-                applyDohHelperSmali(
-                    url = url,
-                    trrModeOnly = TRR_MODE_ONLY,
-                    setModeReference = setMode.smaliReference,
-                    setUriReference = setUri.smaliReference,
-                ),
-            )
-
-    // A single-register range invoke addresses any register number, so the call site is
-    // independent of how large the create method is.
-    create.addInstructionsAtControlFlowLabel(
-        0,
-        invokeStaticRangeInstruction(
-            create.parameterVRegister(settingsParameterIndex),
-            applyDoh.smaliReference,
-        ),
-    )
+  // A single-register range invoke addresses any register number, so the call site is
+  // independent of how large the create method is.
+  create.addInstructionsAtControlFlowLabel(
+      0,
+      invokeStaticRangeInstruction(
+          create.parameterVRegister(settingsParameterIndex),
+          applyDoh.smaliReference,
+      ),
+  )
 }
 
 /**
@@ -191,62 +191,62 @@ internal fun applyDohHelperSmali(
  * field to patch.
  */
 private fun forceReportedDohMode() {
-    val matches = GetDohSettingsModeFingerprint.matchAllOrNull()
+  val matches = GetDohSettingsModeFingerprint.matchAllOrNull()
 
-    if (matches.isNullOrEmpty()) {
-        logger.warning(
-            "Firefox has no getDohSettingsMode method. The settings screen may display a DNS " +
-                "protection level different from the enforced one; the enforced DNS behavior " +
-                "is unaffected.",
-        )
+  if (matches.isNullOrEmpty()) {
+    logger.warning(
+        "Firefox has no getDohSettingsMode method. The settings screen may display a DNS " +
+            "protection level different from the enforced one; the enforced DNS behavior " +
+            "is unaffected.",
+    )
 
-        return
-    }
+    return
+  }
 
-    if (matches.size > 1) {
-        logger.warning(
-            "Found ${matches.size} getDohSettingsMode candidates. None was patched, to avoid " +
-                "patching the wrong one; the enforced DNS behavior is unaffected.",
-        )
+  if (matches.size > 1) {
+    logger.warning(
+        "Found ${matches.size} getDohSettingsMode candidates. None was patched, to avoid " +
+            "patching the wrong one; the enforced DNS behavior is unaffected.",
+    )
 
-        return
-    }
+    return
+  }
 
-    // The MAX constant must exist: verify it instead of emitting a field reference that would
-    // crash at runtime.
-    val dohModeClass = classDefByOrNull(DOH_SETTINGS_MODE)
+  // The MAX constant must exist: verify it instead of emitting a field reference that would
+  // crash at runtime.
+  val dohModeClass = classDefByOrNull(DOH_SETTINGS_MODE)
 
-    if (
-        dohModeClass == null ||
-        dohModeClass.fields.none { it.name == "MAX" && it.type == DOH_SETTINGS_MODE }
-    ) {
-        logger.warning(
-            "Engine.DohSettingsMode has no MAX constant. The settings screen may display a DNS " +
-                "protection level different from the enforced one; the enforced DNS behavior " +
-                "is unaffected.",
-        )
+  if (
+      dohModeClass == null ||
+          dohModeClass.fields.none { it.name == "MAX" && it.type == DOH_SETTINGS_MODE }
+  ) {
+    logger.warning(
+        "Engine.DohSettingsMode has no MAX constant. The settings screen may display a DNS " +
+            "protection level different from the enforced one; the enforced DNS behavior " +
+            "is unaffected.",
+    )
 
-        return
-    }
+    return
+  }
 
-    val method = matches.first().method
+  val method = matches.first().method
 
-    val scratch =
-        planEntryScratch(
-            method,
-            1,
-            fourBitOnly = false,
-            excluded = method.parameterVRegisters(),
-        )
+  val scratch =
+      planEntryScratch(
+          method,
+          1,
+          fourBitOnly = false,
+          excluded = method.parameterVRegisters(),
+      )
 
-    val register = scratch.registers.first()
-    check8BitRegister(register, "sget-object of DohSettingsMode.MAX")
+  val register = scratch.registers.first()
+  check8BitRegister(register, "sget-object of DohSettingsMode.MAX")
 
-    scratch.method.addInstructionsAtControlFlowLabel(
-        scratch.insertIndex,
-        """
+  scratch.method.addInstructionsAtControlFlowLabel(
+      scratch.insertIndex,
+      """
         sget-object v$register, $DOH_SETTINGS_MODE->MAX:$DOH_SETTINGS_MODE
         return-object v$register
         """,
-    )
+  )
 }
