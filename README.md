@@ -15,6 +15,8 @@ The patch set currently contains two patches, both for Firefox (`org.mozilla.fir
 
 The patches are deliberately **Firefox-version independent**: every code address, register number, parameter position and callback shape is derived at patch time from the methods the fingerprints match. When Firefox changes something the patches cannot verify, they fail with a clear `PatchException` naming what changed instead of guessing — they never patch a method partially or based on assumptions. 160.0 is the version the patches were developed and audited against; any other version is advertised as experimental.
 
+Firefox 162 is the first release that obfuscates mozilla-components with R8, so the engine classes and fields the patches target are renamed in the release DEX. The fingerprints anchor on the GeckoView APIs these methods call — which every Firefox build must keep readable — and resolve the renamed WebExtension class and its id field from the code that uses them, so the patches keep working across obfuscated and un-obfuscated versions alike.
+
 ### How to use these patches
 
 Add this repo url to Morphe Manager: `https://github.com/dusk-beep/morphe-patch`
