@@ -4,7 +4,6 @@ package app.focusguard.patches.shared
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.util.FreeRegisterProvider
 import app.morphe.patcher.util.addFreeRegisters
 import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.matchSingle
@@ -51,8 +50,8 @@ fun Method.parameterPRegister(parameterIndex: Int): Int {
  * The absolute register number the original code of [method] uses for the parameter at
  * [parameterIndex].
  *
- * This number stays valid when the method is later cloned with additional registers, because
- * the clone copies the parameter values back to these registers before the original code runs.
+ * This number stays valid when the method is later cloned with additional registers, because the
+ * clone copies the parameter values back to these registers before the original code runs.
  */
 fun Method.parameterVRegister(parameterIndex: Int): Int {
     val implementation =
@@ -120,22 +119,21 @@ fun constStringInstruction(register: Int, value: String): String {
  * A single-register `invoke-static/range` call of [methodReference] with the argument already in
  * `v[register]`.
  *
- * The range form addresses a 16-bit register, so it stays valid for methods of any size, unlike
- * the non-range invoke whose argument registers must be 4-bit.
+ * The range form addresses a 16-bit register, so it stays valid for methods of any size, unlike the
+ * non-range invoke whose argument registers must be 4-bit.
  */
-fun invokeStaticRangeInstruction(register: Int, methodReference: String): String =
-    "invoke-static/range {v$register .. v$register}, $methodReference"
+fun invokeStaticRangeInstruction(register: Int, methodReference: String): String = "invoke-static/range {v$register .. v$register}, $methodReference"
 
 /**
  * Scratch registers planned for code inserted at the entry of a method.
  *
- * @property method The method the code must be added to. This is a clone with additional
- * registers whenever the original method did not have enough free ones, and it replaces the
- * original in its class. The original method object must not be modified afterwards.
- * @property insertIndex The index the code must be inserted at. This is greater than zero only
- * for cloned methods, to insert after the instructions that copy the parameters back in place.
- * @property registers The planned register numbers, safe to clobber from [insertIndex] onwards.
- * May contain fewer registers than requested, see [planEntryScratch].
+ * @property method The method the code must be added to. This is a clone with additional registers
+ *   whenever the original method did not have enough free ones, and it replaces the original in its
+ *   class. The original method object must not be modified afterwards.
+ * @property insertIndex The index the code must be inserted at. This is greater than zero only for
+ *   cloned methods, to insert after the instructions that copy the parameters back in place.
+ * @property registers The planned register numbers, safe to clobber from [insertIndex] onwards. May
+ *   contain fewer registers than requested, see [planEntryScratch].
  */
 class EntryScratch(
     val method: MutableMethod,
@@ -147,25 +145,25 @@ class EntryScratch(
  * Plans [requested] scratch registers for code inserted at the entry of [method].
  *
  * At a method entry every local register is dead, because the verifier forbids reading a local
- * register before it is written to, so the method's own local registers are used when possible.
- * If that is not enough, the method is cloned with [requested] additional registers using
+ * register before it is written to, so the method's own local registers are used when possible. If
+ * that is not enough, the method is cloned with [requested] additional registers using
  * [addFreeRegisters], and the added registers are used instead.
  *
  * @param fourBitOnly Whether every planned register must be usable by 4-bit instructions such as
- * `invoke-direct` and `invoke-interface` (v0 to v15). Planned registers are guaranteed to be
- * clobber-safe, but their width is only guaranteed when this is true.
+ *   `invoke-direct` and `invoke-interface` (v0 to v15). Planned registers are guaranteed to be
+ *   clobber-safe, but their width is only guaranteed when this is true.
  * @param excluded The register numbers the inserted code and the original code still need, which
- * must never be handed out as scratch registers. For a method that was not cloned yet this is
- * [parameterVRegisters] of that method. The same list must be passed again when re-planning on
- * an [EntryScratch.method] that is already a clone: a clone's live parameter registers stay at
- * the numbers computed from the original method, while the clone's own p aliases are dead once
- * its parameter copy instructions have run.
+ *   must never be handed out as scratch registers. For a method that was not cloned yet this is
+ *   [parameterVRegisters] of that method. The same list must be passed again when re-planning on an
+ *   [EntryScratch.method] that is already a clone: a clone's live parameter registers stay at the
+ *   numbers computed from the original method, while the clone's own p aliases are dead once its
+ *   parameter copy instructions have run.
  * @return An [EntryScratch]. Its [EntryScratch.registers] contain fewer than [requested] entries
- * only when [fourBitOnly] is true and not enough 4-bit registers exist even after cloning,
- * because the registers added to a clone start at the original register count and may exceed
- * v15. Callers are expected to degrade gracefully in that case, never to guess register widths.
+ *   only when [fourBitOnly] is true and not enough 4-bit registers exist even after cloning,
+ *   because the registers added to a clone start at the original register count and may exceed v15.
+ *   Callers are expected to degrade gracefully in that case, never to guess register widths.
  * @throws PatchException If not even one register can be planned. The registers added by
- * [addFreeRegisters] are free by construction, so this is not expected to happen.
+ *   [addFreeRegisters] are free by construction, so this is not expected to happen.
  */
 fun planEntryScratch(
     method: MutableMethod,
@@ -174,7 +172,9 @@ fun planEntryScratch(
     excluded: IntArray,
 ): EntryScratch {
     if (requested < 1) {
-        throw PatchException("At least one scratch register must be requested for ${method.smaliReference}")
+        throw PatchException(
+            "At least one scratch register must be requested for ${method.smaliReference}",
+        )
     }
 
     var currentMethod = method
@@ -217,7 +217,7 @@ fun planEntryScratch(
 
         if (cloned) {
             throw PatchException(
-                "Could not plan $requested scratch registers at the entry of ${method.smaliReference}"
+                "Could not plan $requested scratch registers at the entry of ${method.smaliReference}",
             )
         }
 
@@ -254,7 +254,7 @@ fun matchEachOrThrow(vararg fingerprints: Fingerprint): List<MutableMethod> {
         throw PatchException(
             "Firefox does not match the layout Focus Guard expects, or matches it ambiguously. " +
                 "Nothing was patched. Please report this with your exact Firefox version: " +
-                failures.joinToString("; ")
+                failures.joinToString("; "),
         )
     }
 

@@ -9,17 +9,17 @@ import app.morphe.patcher.patch.stringOption
 private const val MAX_DOH_URL_LENGTH = 512
 
 /**
- * Characters that must never appear in a DoH URL, either because they are not valid in a URL
- * or because they would break out of the smali string literal the URL is embedded in.
+ * Characters that must never appear in a DoH URL, either because they are not valid in a URL or
+ * because they would break out of the smali string literal the URL is embedded in.
  */
 private val FORBIDDEN_URL_CHARACTERS = "\"\\{}#".toSet()
 
 /**
  * Returns why [url] is not a usable DNS-over-HTTPS resolver URL, or null if it is valid.
  *
- * The URL is embedded into smali `const-string` instructions, so everything that could break
- * the smali syntax (quotes, backslashes, non-printable characters) is rejected here in addition
- * to the usual URL requirements.
+ * The URL is embedded into smali `const-string` instructions, so everything that could break the
+ * smali syntax (quotes, backslashes, non-printable characters) is rejected here in addition to the
+ * usual URL requirements.
  */
 internal fun dohUrlValidationError(url: String?): String? {
     if (url == null) return "no URL was set"
@@ -32,13 +32,13 @@ internal fun dohUrlValidationError(url: String?): String? {
         return "the URL is longer than $MAX_DOH_URL_LENGTH characters"
     }
 
-    trimmed.firstOrNull { it.code !in 0x21..0x7e || it in FORBIDDEN_URL_CHARACTERS }?.let {
-        return "the URL contains a character that is not allowed: '$it'"
-    }
+    trimmed
+        .firstOrNull { it.code !in 0x21..0x7e || it in FORBIDDEN_URL_CHARACTERS }
+        ?.let {
+            return "the URL contains a character that is not allowed: '$it'"
+        }
 
-    val uri =
-        runCatching { java.net.URI(trimmed) }.getOrNull()
-            ?: return "the URL is not a valid URI"
+    val uri = runCatching { java.net.URI(trimmed) }.getOrNull() ?: return "the URL is not a valid URI"
 
     if (!uri.isAbsolute) return "the URL has no scheme"
 
@@ -75,24 +75,23 @@ internal class DohUrlOption(private val option: Option<String>) {
             return dohUrlValidationError(value)?.let { error ->
                 throw PatchException(
                     "The custom DNS-over-HTTPS resolver URL is invalid: $error. " +
-                        "Set the 'customDohUrl' option to a URL such as https://dns.nextdns.io/your-id"
+                        "Set the 'customDohUrl' option to a URL such as https://dns.nextdns.io/your-id",
                 )
             } ?: value!!
         }
 }
 
 /** Registers the required `customDohUrl` option on the DNS filter patch. */
-internal fun PatchBuilder<*>.dohUrlOption() =
-    DohUrlOption(
-        option =
-            stringOption(
-                key = "customDohUrl",
-                default = null,
-                title = "Custom DNS-over-HTTPS resolver",
-                description =
-                    "Required HTTPS DNS resolver URL, e.g. https://dns.nextdns.io/your-id",
-                required = true,
-            ) {
-                dohUrlValidationError(it?.trim()) == null
-            },
-    )
+internal fun PatchBuilder<*>.dohUrlOption() = DohUrlOption(
+    option =
+    stringOption(
+        key = "customDohUrl",
+        default = null,
+        title = "Custom DNS-over-HTTPS resolver",
+        description =
+        "Required HTTPS DNS resolver URL, e.g. https://dns.nextdns.io/your-id",
+        required = true,
+    ) {
+        dohUrlValidationError(it?.trim()) == null
+    },
+)

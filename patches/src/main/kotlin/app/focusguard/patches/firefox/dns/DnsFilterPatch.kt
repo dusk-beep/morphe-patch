@@ -19,7 +19,9 @@ import app.morphe.patcher.util.addMethod
 import com.android.tools.smali.dexlib2.AccessFlags
 import java.util.logging.Logger
 
-/** Trusted Recursive Resolver mode 3: DNS is resolved exclusively through the configured resolver. */
+/**
+ * Trusted Recursive Resolver mode 3: DNS is resolved exclusively through the configured resolver.
+ */
 private const val TRR_MODE_ONLY = 3
 
 private val logger = Logger.getLogger("app.focusguard")
@@ -32,9 +34,9 @@ private val logger = Logger.getLogger("app.focusguard")
  * - Every call to the GeckoView TRR setters is overridden: the mode becomes TRR-only (3), the
  *   resolver URI becomes the configured URL, and the domain exclusion list becomes empty, so no
  *   domain may bypass the resolver.
- * - `GeckoRuntime.create` is patched to apply the mode and URI to the settings object it is
- *   handed, which also covers builds that configure DNS through the settings builder instead of
- *   the setters.
+ * - `GeckoRuntime.create` is patched to apply the mode and URI to the settings object it is handed,
+ *   which also covers builds that configure DNS through the settings builder instead of the
+ *   setters.
  * - The settings screen keeps reporting maximum DNS protection.
  *
  * All method references and register numbers are derived from the matched methods at patch time.
@@ -62,8 +64,8 @@ val dnsFilterPatch =
 /**
  * Pins the GeckoView TRR settings to the configured [url] and applies them at runtime creation.
  *
- * @throws PatchException If any GeckoView method is missing, ambiguous, or shaped differently
- * than its public API contract. Thrown before anything is modified.
+ * @throws PatchException If any GeckoView method is missing, ambiguous, or shaped differently than
+ *   its public API contract. Thrown before anything is modified.
  */
 private fun forceGeckoViewDns(url: String) {
     // Resolve every fingerprint before modifying anything, so a changed GeckoView aborts the
@@ -88,14 +90,15 @@ private fun forceGeckoViewDns(url: String) {
         "setTrustedRecursiveResolverMode" to setMode,
         "setTrustedRecursiveResolverUri" to setUri,
         "setTrustedRecursiveResolverExcludedDomains" to setExcluded,
-    ).forEach { (name, method) ->
-        if (AccessFlags.STATIC.isSet(method.accessFlags)) {
-            throw PatchException(
-                "$name is static, expected an instance method of GeckoRuntimeSettings. " +
-                    "Firefox changed; nothing was patched."
-            )
+    )
+        .forEach { (name, method) ->
+            if (AccessFlags.STATIC.isSet(method.accessFlags)) {
+                throw PatchException(
+                    "$name is static, expected an instance method of GeckoRuntimeSettings. " +
+                        "Firefox changed; nothing was patched.",
+                )
+            }
         }
-    }
 
     // 1. Force TRR-only mode regardless of the mode Firefox requests.
     setMode.addInstructionsAtControlFlowLabel(
@@ -129,24 +132,25 @@ private fun forceGeckoViewDns(url: String) {
     if (settingsParameterIndex < 0) {
         throw PatchException(
             "GeckoRuntime.create has no GeckoRuntimeSettings parameter. " +
-                "Firefox changed; nothing was patched."
+                "Firefox changed; nothing was patched.",
         )
     }
 
     val applyDoh =
-        mutableClassDefBy(GECKO_RUNTIME_SETTINGS).addMethod(
-            name = "patch_applyDoh",
-            accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
-            returnType = "V",
-            parameters = listOf(GECKO_RUNTIME_SETTINGS),
-            smali =
+        mutableClassDefBy(GECKO_RUNTIME_SETTINGS)
+            .addMethod(
+                name = "patch_applyDoh",
+                accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+                returnType = "V",
+                parameters = listOf(GECKO_RUNTIME_SETTINGS),
+                smali =
                 applyDohHelperSmali(
                     url = url,
                     trrModeOnly = TRR_MODE_ONLY,
                     setModeReference = setMode.smaliReference,
                     setUriReference = setUri.smaliReference,
                 ),
-        )
+            )
 
     // A single-register range invoke addresses any register number, so the call site is
     // independent of how large the create method is.
@@ -181,10 +185,10 @@ internal fun applyDohHelperSmali(
  * Makes the Firefox settings screen report maximum DNS protection.
  *
  * This only affects what the UI displays; the enforced behavior comes from the GeckoView patches.
- * The Fenix settings getter is matched by name and return type without pinning its class,
- * because R8 relocates Fenix's own classes between builds. If Firefox renames the getter or the
- * MAX constant disappears, this step is skipped with a warning instead of guessing which method
- * or field to patch.
+ * The Fenix settings getter is matched by name and return type without pinning its class, because
+ * R8 relocates Fenix's own classes between builds. If Firefox renames the getter or the MAX
+ * constant disappears, this step is skipped with a warning instead of guessing which method or
+ * field to patch.
  */
 private fun forceReportedDohMode() {
     val matches = GetDohSettingsModeFingerprint.matchAllOrNull()
@@ -193,7 +197,7 @@ private fun forceReportedDohMode() {
         logger.warning(
             "Firefox has no getDohSettingsMode method. The settings screen may display a DNS " +
                 "protection level different from the enforced one; the enforced DNS behavior " +
-                "is unaffected."
+                "is unaffected.",
         )
 
         return
@@ -202,7 +206,7 @@ private fun forceReportedDohMode() {
     if (matches.size > 1) {
         logger.warning(
             "Found ${matches.size} getDohSettingsMode candidates. None was patched, to avoid " +
-                "patching the wrong one; the enforced DNS behavior is unaffected."
+                "patching the wrong one; the enforced DNS behavior is unaffected.",
         )
 
         return
@@ -212,11 +216,14 @@ private fun forceReportedDohMode() {
     // crash at runtime.
     val dohModeClass = classDefByOrNull(DOH_SETTINGS_MODE)
 
-    if (dohModeClass == null || dohModeClass.fields.none { it.name == "MAX" && it.type == DOH_SETTINGS_MODE }) {
+    if (
+        dohModeClass == null ||
+        dohModeClass.fields.none { it.name == "MAX" && it.type == DOH_SETTINGS_MODE }
+    ) {
         logger.warning(
             "Engine.DohSettingsMode has no MAX constant. The settings screen may display a DNS " +
                 "protection level different from the enforced one; the enforced DNS behavior " +
-                "is unaffected."
+                "is unaffected.",
         )
 
         return
