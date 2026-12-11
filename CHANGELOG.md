@@ -1,3 +1,9 @@
+## [0.2.2](https://github.com/dusk-beep/morphe-patch/compare/v0.2.1...v0.2.2) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* match the erased GeckoResult return type of the exception listener ([92d0b15](https://github.com/dusk-beep/morphe-patch/commit/92d0b157c2948ee352e094b2e7b4c3446bb76574))
+
 ## [0.2.1](https://github.com/dusk-beep/morphe-patch/compare/v0.2.0...v0.2.1) (2026-12-11)
 
 ### 🐛 Bug Fixes

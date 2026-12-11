@@ -24,7 +24,7 @@ Add this repo url to Morphe Manager: `https://github.com/dusk-beep/morphe-patch`
 ## 🩹 Patches list
 
 <!-- PATCHES_START -->
-> **[v0.2.1](https://github.com/dusk-beep/morphe-patch/releases/tag/v0.2.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**2 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v0.2.2](https://github.com/dusk-beep/morphe-patch/releases/tag/v0.2.2)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**2 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
