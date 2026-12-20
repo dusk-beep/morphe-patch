@@ -6,13 +6,14 @@ Custom [Morphe](https://github.com/MorpheApp) patches that add friction to defea
 
 ## ❓ About
 
-The patch set currently contains three patches, all for Firefox (`org.mozilla.firefox`):
+The patch set currently contains four patches, all for Firefox (`org.mozilla.firefox`):
 
 | Patch | Behaviour |
 |---|---|
 | Protect LeechBlock NG | Rejects disable and uninstall requests and keeps private browsing access enabled for the LeechBlock NG add-on ID; other add-ons keep working normally. |
 | DNS filter | Forces a custom DNS-over-HTTPS resolver in strict (TRR-only) mode with an empty exclusion list, and makes the settings screen report maximum DNS protection. |
 | Enable about:config | Makes the GeckoView settings builder store true for `general.aboutConfig.enable` whatever the release-channel check in GeckoProvider computed, so the about:config page opens on every channel. |
+| Remove bloat | Disables telemetry and crash-report uploads, sponsored-content fetching and the Nimbus message worker, so their background services stop holding memory and waking up. |
 
 The patches are deliberately **Firefox-version independent**: every code address, register number, parameter position and callback shape is derived at patch time from the methods the fingerprints match. When Firefox changes something the patches cannot verify, they fail with a clear `PatchException` naming what changed instead of guessing — they never patch a method partially or based on assumptions. 160.0 is the version the patches were developed and audited against; any other version is advertised as experimental.
 
